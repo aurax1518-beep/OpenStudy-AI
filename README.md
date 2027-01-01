@@ -1,25 +1,37 @@
 # OpenStudy AI
 
-An open-source bilingual (French/English) study workspace.
+A bilingual (French/English) study workspace.
 
-## Current features
-- Study task checklist and quick notes (saved in the browser)
-- Flashcard review and custom flashcard creation
-- Multiple-choice practice quizzes and custom questions
-- PDF upload and in-browser text extraction (PDF.js)
-- A local revision sheet generated from extracted sentences and frequent keywords
+## Features
+- Study checklist and quick notes (stored in the browser)
+- Flashcards and custom flashcard creation
+- Multiple-choice quizzes and custom questions
+- PDF upload and text extraction in the browser with PDF.js
+- AI-generated PDF revision sheets and an AI course-question assistant (requires a separately deployed backend)
 
-## Important limitations
-- The PDF is processed in the browser; it is not uploaded to an OpenStudy server.
-- Scanned/image-only PDFs may not contain extractable text and are not OCR-processed.
-- The revision sheet is a lightweight local text analysis, **not an AI-generated summary**.
-- A real AI summary requires a server-side API endpoint. Never put a private AI API key in browser JavaScript or commit it to this public repository.
+## Enable the AI service
+
+The website is static on GitHub Pages. **Never put an OpenAI API key in `app.js`, GitHub, or any browser code.** This repository includes a Cloudflare Worker backend that keeps the key in a server-side secret.
+
+1. Create a Cloudflare Worker and paste the contents of `cloudflare/worker.js` into its editor.
+2. In the Worker settings, add a secret named `OPENAI_API_KEY` containing your API key. Do not share or commit this key.
+3. Deploy the Worker and copy its public Worker URL (for example, `https://your-worker.your-subdomain.workers.dev`).
+4. In `app.js`, set `OPENSTUDY_AI_ENDPOINT` to that URL.
+5. Commit the change to GitHub. GitHub Pages will publish the update.
+
+The Worker only allows requests from this project's GitHub Pages origin. It limits request size and asks the model not to invent details. The AI provider may charge for API usage; check the provider's current pricing and account rules before enabling it. Keep usage limits in mind and do not share the Worker URL as a private credential.
+
+## Privacy and limitations
+- PDF text is extracted in the browser, then sent to the configured AI service only when the user clicks the AI summary button. Do not upload confidential or sensitive documents.
+- The AI service provider processes the text according to its applicable terms and privacy policy.
+- Scanned PDFs need OCR and are not currently supported.
+- Without a deployed Worker and configured secret, the AI features remain unavailable; the local study tools still work.
 
 ## Run locally
-Open `index.html` in a modern browser, or use a local static web server. PDF.js is loaded from a public CDN when a PDF is selected.
+Open `index.html` in a modern browser or use a local static web server.
 
 ## Contributing
-Issues and pull requests are welcome. Please test changes in a modern browser and describe any limitations clearly.
+Issues and pull requests are welcome. Please test changes and document limitations.
 
 ## License
 MIT (see `LICENSE`).
