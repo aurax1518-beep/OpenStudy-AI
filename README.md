@@ -1,36 +1,25 @@
 # OpenStudy AI
 
-An open-source study workspace that brings useful learning tools together in one place.
+An open-source bilingual (French/English) study workspace.
 
-## Current status
+## Current features
+- Study task checklist and quick notes (saved in the browser)
+- Flashcard review and custom flashcard creation
+- Multiple-choice practice quizzes and custom questions
+- PDF upload and in-browser text extraction (PDF.js)
+- A local revision sheet generated from extracted sentences and frequent keywords
 
-OpenStudy AI is in its initial development stage. The first release is a responsive, browser-based study dashboard with:
-- A study workspace with task tracking
-- Flashcard creation and review
-- Quiz creation and practice
-- A bilingual English/French interface
-- A PDF reading area (local file selection)
-
-**AI-powered answers and automatic PDF summarization are not connected yet.** They will require a secure server-side AI integration in a later release.
+## Important limitations
+- The PDF is processed in the browser; it is not uploaded to an OpenStudy server.
+- Scanned/image-only PDFs may not contain extractable text and are not OCR-processed.
+- The revision sheet is a lightweight local text analysis, **not an AI-generated summary**.
+- A real AI summary requires a server-side API endpoint. Never put a private AI API key in browser JavaScript or commit it to this public repository.
 
 ## Run locally
-
-This first version uses plain HTML, CSS, and JavaScript, so no build tools are required.
-
-1. Clone the repository.
-2. Open `index.html` in a modern browser.
-
-## Project goals
-
-- Keep core study tools accessible and easy to use.
-- Support English and French.
-- Be transparent about which features are local and which require online AI services.
-- Welcome useful, tested contributions.
+Open `index.html` in a modern browser, or use a local static web server. PDF.js is loaded from a public CDN when a PDF is selected.
 
 ## Contributing
-
-Issues and pull requests are welcome. Please describe the problem, explain the proposed change, and test the app in a modern browser before submitting a pull request.
+Issues and pull requests are welcome. Please test changes in a modern browser and describe any limitations clearly.
 
 ## License
-
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+MIT (see `LICENSE`).
