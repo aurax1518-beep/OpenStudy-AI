@@ -11,3 +11,45 @@ function renderQuiz(){const item=quizzes[quizIndex],choices=document.querySelect
 document.querySelector('#nextQuiz').addEventListener('click',()=>{quizIndex=(quizIndex+1)%quizzes.length;renderQuiz()});
 document.querySelector('#addQuiz').addEventListener('click',()=>{const q=document.querySelector('#customQuestion').value.trim(),choices=[0,1,2].map(i=>document.querySelector('#choice'+i).value.trim()),status=document.querySelector('#customQuizStatus');if(!q||choices.some(x=>!x)){status.textContent='Remplis la question et les trois choix.';return}quizzes.push({q,choices,correct:0});document.querySelector('#customQuestion').value='';[0,1,2].forEach(i=>document.querySelector('#choice'+i).value='');quizIndex=quizzes.length-1;renderQuiz();status.textContent='Question ajoutée ! Le choix 1 est la bonne réponse.'});
 renderQuiz();
+
+/* PDF text extraction using PDF.js. The file is processed in this browser. */
+const pdfInput=document.querySelector('#pdfFile');
+const pdfStatus=document.querySelector('#pdfStatus');
+const pdfResults=document.querySelector('#pdfResults');
+let extractedPdfText='',pdfPageCount=0;
+pdfInput.addEventListener('change',async()=>{
+ const file=pdfInput.files&&pdfInput.files[0];pdfResults.hidden=true;extractedPdfText='';if(!file)return;
+ if(file.type!=='application/pdf'){pdfStatus.textContent='Choisis un fichier PDF valide.';return}
+ if(file.size>20*1024*1024){pdfStatus.textContent='Le fichier est trop volumineux (maximum 20 Mo).';return}
+ pdfStatus.textContent='Lecture du PDF en cours…';
+ try{
+  if(!window.pdfjsLib){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const bytes=await file.arrayBuffer(),doc=await window.pdfjsLib.getDocument({data:bytes}).promise;pdfPageCount=doc.numPages;
+  const pageTexts=[];
+  for(let p=1;p<=doc.numPages;p++){const page=await doc.getPage(p),content=await page.getTextContent();pageTexts.push(content.items.map(x=>x.str).join(' '))}
+  extractedPdfText=pageTexts.join('\n\n').trim();
+  if(!extractedPdfText){pdfStatus.textContent='Aucun texte détecté. Ce PDF est peut-être un scan ou une image.';return}
+  document.querySelector('#pdfName').textContent=file.name;document.querySelector('#pdfPages').textContent=pdfPageCount+' page(s) · '+extractedPdfText.length.toLocaleString()+' caractères extraits';document.querySelector('#pdfText').textContent=extractedPdfText;pdfResults.hidden=false;pdfStatus.textContent='PDF lu avec succès. Le document reste dans ton navigateur.';
+ }catch(err){console.error(err);pdfStatus.textContent='Impossible de lire ce PDF. Vérifie que le fichier n’est pas protégé ou endommagé.'}
+});
+function createStudySheet(text){
+ const clean=text.replace(/\s+/g,' ').trim(),sentences=clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[];
+ const useful=sentences.map(s=>s.trim()).filter(s=>s.length>45);
+ const stop=new Set(('avec dans pour que les des une est sont par sur aux cette cela leur leurs comme mais donc plus très être avoir qui quoi dont alors aussi tout tous elle elles nous vous vous votre après avant entre sans sous cette ces ses son sa du de la le un et ou au en a d il ils').split(' '));
+ const words=(clean.toLowerCase().match(/[a-zà-ÿ]{4,}/g)||[]).filter(w=>!stop.has(w));
+ const freq={};words.forEach(w=>freq[w]=(freq[w]||0)+1);
+ const keywords=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
+ const ranked=useful.map((s,i)=>({s,i,score:(s.toLowerCase().match(/[a-zà-ÿ]{4,}/g)||[]).reduce((n,w)=>n+(freq[w]||0),0)})).sort((a,b)=>b.score-a.score).slice(0,Math.min(6,useful.length)).sort((a,b)=>a.i-b.i);
+ return {keywords,points:ranked.map(x=>x.s),total:sentences.length};
+}
+document.querySelector('#makeSummary').addEventListener('click',()=>{
+ if(!extractedPdfText)return;
+ const result=createStudySheet(extractedPdfText),out=document.querySelector('#summaryOutput');out.innerHTML='';
+ const title=document.createElement('h4');title.textContent='Fiche de révision — points importants';out.appendChild(title);
+ const disclaimer=document.createElement('p');disclaimer.className='muted';disclaimer.textContent='Fiche automatique basée sur les phrases et mots fréquents du document. Ce n’est pas un résumé généré par une IA.';out.appendChild(disclaimer);
+ if(result.keywords.length){const k=document.createElement('p');k.textContent='Mots-clés : '+result.keywords.join(' · ');out.appendChild(k)}
+ const ul=document.createElement('ul');result.points.forEach(point=>{const li=document.createElement('li');li.textContent=point;ul.appendChild(li)});out.appendChild(ul);
+ if(!result.points.length){const p=document.createElement('p');p.textContent='Le document contient trop peu de texte exploitable pour créer une fiche.';out.appendChild(p)}
+ const copy=document.createElement('button');copy.className='primary';copy.textContent='Copier la fiche';copy.addEventListener('click',()=>{const text=[title.textContent,'Mots-clés : '+result.keywords.join(', '),...result.points.map(x=>'• '+x)].join('\n');navigator.clipboard?.writeText(text).then(()=>{copy.textContent='Copié !'}).catch(()=>{copy.textContent='Copie non disponible dans ce navigateur'})});out.appendChild(copy);
+});
