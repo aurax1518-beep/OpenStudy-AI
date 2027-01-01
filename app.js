@@ -12,6 +12,24 @@ document.querySelector('#nextQuiz').addEventListener('click',()=>{quizIndex=(qui
 document.querySelector('#addQuiz').addEventListener('click',()=>{const q=document.querySelector('#customQuestion').value.trim(),choices=[0,1,2].map(i=>document.querySelector('#choice'+i).value.trim()),status=document.querySelector('#customQuizStatus');if(!q||choices.some(x=>!x)){status.textContent='Remplis la question et les trois choix.';return}quizzes.push({q,choices,correct:0});document.querySelector('#customQuestion').value='';[0,1,2].forEach(i=>document.querySelector('#choice'+i).value='');quizIndex=quizzes.length-1;renderQuiz();status.textContent='Question ajoutée ! Le choix 1 est la bonne réponse.'});
 renderQuiz();
 
+/* AI endpoint: set this to your deployed Cloudflare Worker URL. This URL is public; never put an API key here. */
+const OPENSTUDY_AI_ENDPOINT = '';
+async function askOpenStudyAI(question, documentText=''){
+ if(!OPENSTUDY_AI_ENDPOINT)throw new Error('Le service IA doit d’abord être configuré. Consulte le fichier README.');
+ const response=await fetch(OPENSTUDY_AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,documentText,language:lang})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||'Erreur du service IA.');
+ return data.answer||'Aucune réponse reçue.';
+}
+const askButton=document.querySelector('#askAI');
+askButton.addEventListener('click',async()=>{
+ const q=document.querySelector('#aiQuestion').value.trim(),status=document.querySelector('#aiStatus'),out=document.querySelector('#aiAnswer');
+ if(!q){status.textContent='Écris une question.';return}
+ askButton.disabled=true;status.textContent='L’IA prépare une explication…';out.hidden=true;
+ try{const answer=await askOpenStudyAI(q);out.textContent=answer;out.hidden=false;status.textContent='Réponse générée.'}
+ catch(err){status.textContent=err.message}
+ finally{askButton.disabled=false}
+});
 /* PDF text extraction using PDF.js. The file is processed in this browser. */
 const pdfInput=document.querySelector('#pdfFile');
 const pdfStatus=document.querySelector('#pdfStatus');
@@ -45,7 +63,17 @@ function createStudySheet(text){
 }
 document.querySelector('#makeSummary').addEventListener('click',()=>{
  if(!extractedPdfText)return;
- const result=createStudySheet(extractedPdfText),out=document.querySelector('#summaryOutput');out.innerHTML='';
+ const out=document.querySelector('#summaryOutput');out.innerHTML='';
+ const button=document.querySelector('#makeSummary');button.disabled=true;button.textContent='Génération…';
+ try{
+ const aiAnswer=await askOpenStudyAI('Crée une fiche de révision claire avec les notions essentielles, définitions, formules importantes et 5 questions de révision. N’invente rien et signale les passages ambigus.',extractedPdfText);
+ const heading=document.createElement('h4');heading.textContent='Fiche de révision générée par l’IA';out.appendChild(heading);
+ const answer=document.createElement('div');answer.textContent=aiAnswer;out.appendChild(answer);
+ const copy=document.createElement('button');copy.className='primary';copy.textContent='Copier la fiche';copy.addEventListener('click',()=>navigator.clipboard?.writeText(aiAnswer).then(()=>copy.textContent='Copié !').catch(()=>copy.textContent='Copie non disponible'));out.appendChild(copy);
+ }catch(err){out.textContent=err.message}
+ finally{button.disabled=false;button.textContent='Créer un résumé avec l’IA'}
+ return;
+ const result=createStudySheet(extractedPdfText);
  const title=document.createElement('h4');title.textContent='Fiche de révision — points importants';out.appendChild(title);
  const disclaimer=document.createElement('p');disclaimer.className='muted';disclaimer.textContent='Fiche automatique basée sur les phrases et mots fréquents du document. Ce n’est pas un résumé généré par une IA.';out.appendChild(disclaimer);
  if(result.keywords.length){const k=document.createElement('p');k.textContent='Mots-clés : '+result.keywords.join(' · ');out.appendChild(k)}
